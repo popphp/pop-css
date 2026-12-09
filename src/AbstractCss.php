@@ -118,6 +118,34 @@ abstract class AbstractCss implements \ArrayAccess, \Countable, \IteratorAggrega
     }
 
     /**
+     * Get the selectors that match an element, in cascade order
+     *
+     * The element and its ancestors are given as a list of plain arrays, nearest first, e.g.
+     * [['tag' => 'p', 'classes' => ['note']], ['tag' => 'div', 'id' => 'main']] (see Matcher).
+     * Selectors are sorted by specificity, lowest first, with ties left in source order, so
+     * applying them in the returned order lets the last value win. Only this object's own
+     * selectors are checked - a Css object's @media blocks are not included.
+     *
+     * @param  array $elements
+     * @return array
+     */
+    public function getMatchingSelectors(array $elements): array
+    {
+        $matches = [];
+
+        foreach ($this->selectors as $name => $selector) {
+            $specificity = Matcher::specificity((string)$name, $elements);
+            if ($specificity !== null) {
+                $matches[] = ['specificity' => $specificity, 'selector' => $selector];
+            }
+        }
+
+        usort($matches, fn($a, $b) => $a['specificity'] <=> $b['specificity']);
+
+        return array_column($matches, 'selector');
+    }
+
+    /**
      * Set minify flag
      *
      * @param  bool $minify

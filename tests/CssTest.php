@@ -219,6 +219,34 @@ class CssTest extends TestCase
         $this->assertEquals('40px', $selector->getProperty('font-size'));
     }
 
+    public function testGetMatchingSelectorsInCascadeOrder()
+    {
+        $css   = Css\Css::parseString('#main p { color: red } .note p { color: blue } p { color: green } div { color: black }');
+        $chain = [['tag' => 'p'], ['tag' => 'div', 'id' => 'main', 'classes' => ['note']]];
+        $names = array_map(fn($s) => $s->getName(), $css->getMatchingSelectors($chain));
+        $this->assertEquals(['p', '.note p', '#main p'], $names);
+    }
+
+    public function testGetMatchingSelectorsKeepsSourceOrderOnTies()
+    {
+        $css   = Css\Css::parseString('.b p { color: red } .a p { color: blue }');
+        $chain = [['tag' => 'p'], ['tag' => 'div', 'classes' => ['a', 'b']]];
+        $names = array_map(fn($s) => $s->getName(), $css->getMatchingSelectors($chain));
+        $this->assertEquals(['.b p', '.a p'], $names);
+    }
+
+    public function testGetMatchingSelectorsIgnoresMediaBlocks()
+    {
+        $css = Css\Css::parseString('p { color: red } @media screen { p.x { color: blue } }');
+        $this->assertCount(1, $css->getMatchingSelectors([['tag' => 'p', 'classes' => ['x']]]));
+    }
+
+    public function testGetMatchingSelectorsNoMatch()
+    {
+        $css = Css\Css::parseString('div { color: red }');
+        $this->assertEquals([], $css->getMatchingSelectors([['tag' => 'p']]));
+    }
+
     public function testParseCssLaterMarginShorthandOverridesEarlierLonghands()
     {
         $css = Css\Css::parseString("p { margin-top: 24px; margin-bottom: 24px; }\np { margin: 0 }");

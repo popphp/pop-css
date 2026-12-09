@@ -14,6 +14,7 @@ pop-css
 * [Comments](#comments)
 * [Colors](#colors)
 * [Parse CSS](#parse-css)
+* [Matching Selectors](#matching-selectors)
 * [Minify](#minify)
 
 Overview
@@ -670,6 +671,53 @@ $css->parseCss($cssString);       // equivalent to Css::parseString()
 $css->parseCssFile($cssFile);     // equivalent to Css::parseFile()
 $css->parseCssUri($cssUri);       // equivalent to Css::parseUri()
 ```
+
+[Top](#pop-css)
+
+Matching Selectors
+------------------
+
+You can ask a CSS object which of its selectors apply to a given element. The element and its ancestors are
+passed as a list of plain arrays, starting with the element itself and ending at the root. Each array has a
+`tag`, plus an optional `id` and an optional list of `classes`:
+
+```php
+use Pop\Css\Css;
+
+$css = Css::parseString('#main p { color: red } .note p { color: blue } p { color: green }');
+
+// <div id="main" class="note"><p>...</p></div>
+$elements = [
+    ['tag' => 'p'],
+    ['tag' => 'div', 'id' => 'main', 'classes' => ['note']],
+];
+
+$styles = [];
+foreach ($css->getMatchingSelectors($elements) as $selector) {
+    $styles = array_merge($styles, $selector->getProperties());
+}
+
+echo $styles['color']; // red
+```
+
+`getMatchingSelectors()` returns the matching `Selector` objects in cascade order: lowest specificity first,
+with ties in source order. Apply them in the order returned and the last value wins. It checks only the object's
+own selectors: on a `Css` object, `@media` blocks are not included, but you can call `getMatchingSelectors()` on
+any `Media` object you want to apply.
+
+To match a single selector string, or get its specificity as `[ids, classes, types]`, use `Matcher`:
+
+```php
+use Pop\Css\Matcher;
+
+Matcher::matches('.note p', $elements);         // true
+Matcher::specificity('#main p, p', $elements);  // [1, 0, 1] - the highest matching branch
+```
+
+The supported selector syntax is type (`p`), universal (`*`), `#id`, `.class`, compound (`p.note#intro`),
+descendant (`div p`), child (`div > p`) and comma groups (`h1, h2`). Tag names are matched case-insensitively;
+ids and classes are case-sensitive. A selector, or a branch of a comma group, that uses any other syntax
+(attribute selectors, pseudo-classes, `+` or `~`) does not match.
 
 [Top](#pop-css)
 

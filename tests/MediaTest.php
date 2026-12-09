@@ -133,4 +133,13 @@ class MediaTest extends TestCase
         $this->assertStringNotContainsString('and {', $cssString);
     }
 
+    public function testGetMatchingSelectors()
+    {
+        $media = new Css\Media('screen');
+        $media->addSelectors([new Css\Selector('p'), new Css\Selector('.x')]);
+
+        $names = array_map(fn($s) => $s->getName(), $media->getMatchingSelectors([['tag' => 'p']]));
+        $this->assertEquals(['p'], $names);
+    }
+
 }
