@@ -219,6 +219,15 @@ class CssTest extends TestCase
         $this->assertEquals('40px', $selector->getProperty('font-size'));
     }
 
+    public function testParseCssLaterMarginShorthandOverridesEarlierLonghands()
+    {
+        $css = Css\Css::parseString("p { margin-top: 24px; margin-bottom: 24px; }\np { margin: 0 }");
+
+        $selector = $css->getSelector('p');
+        $this->assertEquals('0', $selector['margin-top']);
+        $this->assertEquals('0', $selector['margin-bottom']);
+    }
+
     public function testParseFile()
     {
         $css = Css\Css::parseFile(__DIR__ . '/tmp/styles.css');

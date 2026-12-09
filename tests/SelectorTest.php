@@ -270,6 +270,46 @@ class SelectorTest extends TestCase
         $this->assertNull($selector['margin-top']);
     }
 
+    public function testLaterMarginShorthandOverridesEarlierLonghands()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('margin-top', '24px');
+        $selector->setProperty('margin-bottom', '24px');
+        $selector->setProperty('margin', 0);
+        $this->assertEquals('0', $selector['margin-top']);
+        $this->assertEquals('0', $selector['margin-bottom']);
+        $this->assertEquals(['margin' => '0'], $selector->getProperties());
+    }
+
+    public function testLaterPaddingShorthandOverridesEarlierLonghandsViaMagicSet()
+    {
+        $selector = new Css\Selector('p');
+        $selector['padding-left'] = '5px';
+        $selector->color          = 'red';
+        $selector['padding']      = '1px 2px';
+        $this->assertEquals('2px', $selector['padding-left']);
+        $this->assertEquals(['color' => 'red', 'padding' => '1px 2px'], $selector->getProperties());
+    }
+
+    public function testLaterLonghandOverridesEarlierShorthand()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('margin', 0);
+        $selector->setProperty('margin-top', '24px');
+        $this->assertEquals('24px', $selector['margin-top']);
+        $this->assertEquals('0', $selector['margin-bottom']);
+    }
+
+    public function testResettingPropertyMovesItToEnd()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('margin-top', '24px');
+        $selector->setProperty('margin', '5px');
+        $selector->setProperty('margin-top', '1px');
+        $this->assertEquals(['margin' => '5px', 'margin-top' => '1px'], $selector->getProperties());
+        $this->assertLessThan(strpos((string)$selector, 'margin-top'), strpos((string)$selector, 'margin:'));
+    }
+
     public function testIsElementSelector()
     {
         $selector = new Css\Selector('div');

@@ -197,6 +197,15 @@ class Selector implements \ArrayAccess, \Countable, \IteratorAggregate
      */
     public function setProperty(string $property, string|int|float|ColorInterface $value): Selector
     {
+        // Follow the cascade: a property set later wins over one set earlier, so a re-set
+        // property moves to the end, and a margin/padding shorthand resets its longhands
+        unset($this->properties[$property]);
+        if (in_array($property, ['margin', 'padding'], true)) {
+            foreach (['top', 'right', 'bottom', 'left'] as $position) {
+                unset($this->properties[$property . '-' . $position]);
+            }
+        }
+
         $this->properties[$property] = ($value instanceof ColorInterface) ? $value->render('CSS') : (string)$value;
         return $this;
     }
@@ -376,7 +385,7 @@ class Selector implements \ArrayAccess, \Countable, \IteratorAggregate
      */
     public function __set(string $name, mixed $value): void
     {
-        $this->properties[$name] = ($value instanceof ColorInterface) ? $value->render('CSS') : (string)$value;
+        $this->setProperty($name, ($value instanceof ColorInterface) ? $value : (string)$value);
     }
 
     /**
