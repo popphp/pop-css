@@ -61,7 +61,9 @@ abstract class AbstractCss implements \ArrayAccess, \Countable, \IteratorAggrega
         $name = $selector->getName();
 
         if (isset($this->selectors[$name])) {
-            $this->selectors[$name]->setProperties($selector->getProperties());
+            foreach ($selector->getProperties() as $property => $value) {
+                $this->selectors[$name]->setProperty($property, $value, $selector->isImportant($property));
+            }
         } else {
             $this->selectors[$name] = $selector;
         }

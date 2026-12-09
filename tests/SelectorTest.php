@@ -362,4 +362,67 @@ class SelectorTest extends TestCase
         $this->assertLessThan(strpos($rendered, 'p {'), strpos($rendered, 'This is a comment'));
     }
 
+    public function testImportantIsAFlagNotPartOfTheValue()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('color', 'red !important');
+        $selector->setProperty('line-height', '1.5!IMPORTANT');
+        $selector->setProperty('margin', '0 ! important');
+        $selector->setProperty('font-size', '12px');
+        $this->assertSame('red', $selector->getProperty('color'));
+        $this->assertSame('red', $selector['color']);
+        $this->assertSame('1.5', $selector->getProperty('line-height'));
+        $this->assertSame('0', $selector->getProperty('margin'));
+        $this->assertSame('0', $selector['margin-top']);
+        $this->assertTrue($selector->isImportant('color'));
+        $this->assertTrue($selector->isImportant('line-height'));
+        $this->assertTrue($selector->isImportant('margin'));
+        $this->assertFalse($selector->isImportant('font-size'));
+        $this->assertFalse($selector->isImportant('missing'));
+        // The colour parses from the clean value
+        $selector->setProperty('background-color', '#ff0000 !important');
+        $this->assertEquals('ff', $selector->getColorProperty('background-color')->getR());
+    }
+
+    public function testImportantCanBeSetAsAnArgument()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('color', new Color\Rgb(255, 0, 0), true);
+        $this->assertTrue($selector->isImportant('color'));
+        $this->assertSame('rgb(255, 0, 0)', $selector->getProperty('color'));
+    }
+
+    public function testALaterDeclarationReplacesTheFlag()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('color', 'red !important');
+        $selector->setProperty('color', 'blue');
+        $this->assertSame('blue', $selector->getProperty('color'));
+        $this->assertFalse($selector->isImportant('color'));
+    }
+
+    public function testRemovingAPropertyClearsItsFlag()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('color', 'red !important');
+        $selector->removeProperty('color');
+        $this->assertFalse($selector->isImportant('color'));
+        $selector->setProperty('margin-top', '1px !important');
+        $selector->setProperty('margin', '0');
+        $this->assertFalse($selector->isImportant('margin-top'));
+        $selector->setProperty('padding', '2px !important');
+        unset($selector['padding']);
+        $this->assertFalse($selector->isImportant('padding'));
+    }
+
+    public function testImportantIsRendered()
+    {
+        $selector = new Css\Selector('p');
+        $selector->setProperty('color', 'red !important');
+        $selector->setProperty('margin', '0');
+        $this->assertStringContainsString('    color: red !important;' . PHP_EOL . '    margin: 0;', $selector->render());
+        $selector->minify();
+        $this->assertSame('p{color:red!important;margin:0;}', $selector->render());
+    }
+
 }

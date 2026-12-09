@@ -537,4 +537,23 @@ class CssTest extends TestCase
         $this->assertTrue($css->hasComments());
     }
 
+    public function testParsedImportantIsAFlagAndRoundTrips()
+    {
+        $css      = Css\Css::parseString('p { color: red !important; line-height: 1.5 !important; margin: 0 }');
+        $selector = $css->getSelector('p');
+        $this->assertSame('red', $selector['color']);
+        $this->assertSame('1.5', $selector['line-height']);
+        $this->assertTrue($selector->isImportant('color'));
+        $this->assertFalse($selector->isImportant('margin'));
+        $this->assertStringContainsString('color: red !important;', (string)$css);
+        $this->assertStringContainsString('line-height: 1.5 !important;', (string)$css);
+    }
+
+    public function testMergedRuleKeepsImportant()
+    {
+        $css = Css\Css::parseString('p { margin: 0 } p { color: red !important }');
+        $this->assertSame('red', $css->getSelector('p')['color']);
+        $this->assertTrue($css->getSelector('p')->isImportant('color'));
+    }
+
 }

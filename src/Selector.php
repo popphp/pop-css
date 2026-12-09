@@ -49,6 +49,12 @@ class Selector implements \ArrayAccess, \Countable, \IteratorAggregate
     protected array $properties = [];
 
     /**
+     * Properties declared !important, keyed by property name - their values are stored without it
+     * @var array
+     */
+    protected array $important = [];
+
+    /**
      * Tab size
      * @var int
      */
@@ -191,23 +197,46 @@ class Selector implements \ArrayAccess, \Countable, \IteratorAggregate
     /**
      * Set property
      *
+     * A trailing '!important' on the value is taken off it and kept as the property's flag (see isImportant())
+     *
      * @param  string                          $property
      * @param  string|int|float|ColorInterface $value
+     * @param  bool                            $important
      * @return Selector
      */
-    public function setProperty(string $property, string|int|float|ColorInterface $value): Selector
+    public function setProperty(string $property, string|int|float|ColorInterface $value, bool $important = false): Selector
     {
         // Follow the cascade: a property set later wins over one set earlier, so a re-set
         // property moves to the end, and a margin/padding shorthand resets its longhands
-        unset($this->properties[$property]);
+        $this->removeProperty($property);
         if (in_array($property, ['margin', 'padding'], true)) {
             foreach (['top', 'right', 'bottom', 'left'] as $position) {
-                unset($this->properties[$property . '-' . $position]);
+                $this->removeProperty($property . '-' . $position);
             }
         }
 
-        $this->properties[$property] = ($value instanceof ColorInterface) ? $value->render('CSS') : (string)$value;
+        $value = ($value instanceof ColorInterface) ? $value->render('CSS') : (string)$value;
+        if (preg_match('/^(.*?)\s*!\s*important\s*$/is', $value, $matches)) {
+            $value     = $matches[1];
+            $important = true;
+        }
+
+        $this->properties[$property] = $value;
+        if ($important) {
+            $this->important[$property] = true;
+        }
         return $this;
+    }
+
+    /**
+     * Check if a property is declared !important
+     *
+     * @param  string $property
+     * @return bool
+     */
+    public function isImportant(string $property): bool
+    {
+        return isset($this->important[$property]);
     }
 
     /**
@@ -283,9 +312,7 @@ class Selector implements \ArrayAccess, \Countable, \IteratorAggregate
      */
     public function removeProperty(string $property): Selector
     {
-        if (isset($this->properties[$property])) {
-            unset($this->properties[$property]);
-        }
+        unset($this->properties[$property], $this->important[$property]);
         return $this;
     }
 
@@ -350,14 +377,15 @@ class Selector implements \ArrayAccess, \Countable, \IteratorAggregate
             $css .= $this->name . ' {' . PHP_EOL;
 
             foreach ($this->properties as $property => $value) {
-                $css .= str_repeat(' ', $this->tabSize) . $property . ': ' . $value . ';' . PHP_EOL;
+                $css .= str_repeat(' ', $this->tabSize) . $property . ': ' . $value .
+                    ($this->isImportant($property) ? ' !important' : '') . ';' . PHP_EOL;
             }
 
             $css .= '}' . PHP_EOL;
         } else {
             $css .= $this->name . '{';
             foreach ($this->properties as $property => $value) {
-                $css .= $property . ':' . $value . ';';
+                $css .= $property . ':' . $value . ($this->isImportant($property) ? '!important' : '') . ';';
             }
 
             $css .= '}';
@@ -460,9 +488,7 @@ class Selector implements \ArrayAccess, \Countable, \IteratorAggregate
      */
     public function __unset(string $name): void
     {
-        if (isset($this->properties[$name])) {
-            unset($this->properties[$name]);
-        }
+        $this->removeProperty($name);
     }
 
     /**

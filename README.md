@@ -277,6 +277,23 @@ div {
 }
 ```
 
+**`!important`**
+
+A trailing `!important` is kept as a flag on the property rather than as part of its value, so reading the
+value gives just the value. `render()` writes `!important` back out:
+
+```php
+$box = new Selector('div');
+$box->setProperty('color', 'red !important');   // or setProperty('color', 'red', true)
+
+$box->getProperty('color');   // 'red'
+$box->isImportant('color');   // true
+echo $box;                    // div { color: red !important; }
+```
+
+The flag belongs to that declaration: setting the property again replaces it (a later declaration still wins,
+`!important` or not), and removing the property clears it. Parsed CSS works the same way.
+
 **Accessing and removing selectors on the main CSS object**
 
 Once selectors have been added to the main `Css` object, they can be looked up, checked for, or removed by
